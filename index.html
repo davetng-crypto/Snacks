@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Home Sneak Mission</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #eee;
+      overflow-x: hidden;
+    }
+    h1 { font-size: 1.8rem; margin-bottom: 8px; color: #ff6b9d; text-shadow: 0 0 10px rgba(255,107,157,0.5); }
+    .subtitle { font-size: 0.85rem; color: #aaa; margin-bottom: 12px; }
+    #gameContainer { position: relative; }
+    canvas {
+      border: 3px solid #ff6b9d;
+      border-radius: 8px;
+      background: #16213e;
+      display: block;
+      box-shadow: 0 0 30px rgba(255,107,157,0.3);
+    }
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 800px;
+      max-width: 95vw;
+      margin-bottom: 8px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hud-item { font-size: 0.9rem; }
+    .hud-item span { color: #ffd93d; font-weight: bold; }
+    #alertBar {
+      flex: 1;
+      min-width: 200px;
+      height: 22px;
+      background: #333;
+      border-radius: 11px;
+      overflow: hidden;
+      border: 2px solid #555;
+    }
+    #alertFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4caf50, #ffeb3b, #f44336);
+      transition: width 0.3s;
+      border-radius: 9px;
+    }
+    #alertLabel { font-size: 0.75rem; text-align: center; margin-top: 2px; color: #ff6b9d; }
+    #audioControls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 800px;
+      max-width: 95vw;
+      margin-bottom: 8px;
+      padding: 8px 12px;
+      background: #0f3460;
+      border-radius: 8px;
+      border: 1px solid #333;
+      font-size: 0.85rem;
+    }
+    #audioControls label { color: #aaa; }
+    #volumeSlider { width: 120px; accent-color: #ff6b9d; cursor: pointer; }
+    #muteBtn {
+      padding: 4px 12px;
+      background: #333;
+      border: 1px solid #555;
+      color: #eee;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    #muteBtn:hover { background: #444; }
+    #muteBtn.muted { background: #c44569; border-color: #ff6b9d; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10,10,30,0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      border-radius: 8px;
+      z-index: 10;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 2rem; color: #ffd93d; margin-bottom: 12px; }
+    .overlay p { max-width: 500px; line-height: 1.6; margin-bottom: 8px; color: #ccc; }
+    .overlay .funny { color: #ff6b9d; font-style: italic; margin: 12px 0; }
+    .btn {
+      margin-top: 16px;
+      padding: 12px 32px;
+      font-size: 1.1rem;
+      background: linear-gradient(135deg, #ff6b9d, #c44569);
+      color: white;
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(255,107,157,0.6); }
+    .learning-box {
+      background: #0f3460;
+      border: 2px solid #ffd93d;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      max-width: 520px;
+    }
+    .learning-box h3 { color: #ffd93d; margin-bottom: 8px; }
+    .author { margin-top: 16px; font-size: 0.8rem; color: #888; }
+    #popup {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      background: #fff;
+      color: #222;
+      padding: 16px 24px;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 1rem;
+      z-index: 20;
+      pointer-events: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: transform 0.3s;
+      max-width: 90%;
+      text-align: center;
+    }
+    #popup.show { transform: translate(-50%, -50%) scale(1); }
+    #popup.beep { background: #ffeb3b; color: #000; font-family: monospace; font-size: 1.3rem; }
+    #sfxText {
+      position: absolute;
+      font-weight: bold;
+      font-size: 1.2rem;
+      color: #ffd93d;
+      pointer-events: none;
+      z-index: 15;
+      text-shadow: 2px 2px 4px #000;
+      animation: floatUp 1.5s forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-60px); }
+    }
+    .controls-hint { font-size: 0.75rem; color: #666; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🏠 Smart Home Sneak Mission</h1>
+  <p class="subtitle">Help Ryan snack & scroll without getting busted!</p>
+
+  <div id="audioControls">
+    <button type="button" id="muteBtn">🔊 Sound ON</button>
+    <label for="volumeSlider">Volume:</label>
+    <input type="range" id="volumeSlider" min="0" max="100" value="70">
+    <span id="volumeLabel">70%</span>
+  </div>
+
+  <div id="hud">
+    <div class="hud-item">Score: <span id="scoreDisplay">0</span></div>
+    <div class="hud-item">Level: <span id="levelDisplay">1</span>/3</div>
+    <div class="hud-item">Snacks: <span id="snackDisplay">0/0</span></div>
+    <div style="flex:1;min-width:200px">
+      <div id="alertBar"><div id="alertFill"></div></div>
+      <div id="alertLabel">Wife Alert Meter: <span id="alertPercent">0</span>%</div>
+    </div>
+  </div>
+
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div id="popup"></div>
+
+    <div id="startScreen" class="overlay">
+      <h2>🏠 Smart Home Sneak Mission</h2>
+      <p>Ryan just got home. Wife is upstairs. Mission: collect ALL snacks, reach the sofa, and enjoy phone time!</p>
+      <p class="funny">"Don't get caught by the smart home... she gets EVERY alert."</p>
+      <p><strong>Controls:</strong> Arrow Keys or WASD to move</p>
+      <p><strong>Power-ups:</strong> 🧋 Bubble Tea (speed) | 🧻 TP Shield (reduce alert) | 🔇 Silent Mode (5s pause)</p>
+      <p><strong>Audio:</strong> All sounds made with Web Audio API — no external files!</p>
+      <button type="button" id="startBtn" class="btn">Start Sneaking!</button>
+      <p class="author">Created by Dave Tng.</p>
+    </div>
+
+    <div id="levelCompleteScreen" class="overlay hidden">
+      <h2>✅ Level Complete!</h2>
+      <p id="levelCompleteMsg">Ryan made it to the sofa!</p>
+      <p>Score: <span id="levelScore">0</span></p>
+      <button type="button" id="nextLevelBtn" class="btn">Next Level</button>
+    </div>
+
+    <div id="winScreen" class="overlay hidden">
+      <h2>🎉 MISSION ACCOMPLISHED!</h2>
+      <p>Ryan is on the sofa, snacks in hand, phone in face. Wife none the wiser!</p>
+      <p class="funny">"Best day ever. Smart home: 0, Ryan: 1."</p>
+      <p>Final Score: <span id="finalScore">0</span></p>
+      <div class="learning-box">
+        <h3>📚 What You Learned</h3>
+        <p>IoT devices can <strong>sense</strong> movement and activity, <strong>collect data</strong> about your habits, <strong>send alerts</strong> to connected apps, and <strong>trigger automation</strong> like lights, locks, and notifications — all without you noticing!</p>
+      </div>
+      <button type="button" id="playAgainBtn" class="btn">Play Again</button>
+      <p class="author">Created by Dave Tng.</p>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+      <h2>💀 BUSTED!</h2>
+      <p id="gameOverMsg">Wife Alert Meter hit 100%!</p>
+      <p class="funny">"WALAO EH! I KNOW ALREADY!"</p>
+      <p>Score: <span id="gameOverScore">0</span></p>
+      <div class="learning-box">
+        <h3>📚 What You Learned</h3>
+        <p>IoT devices can <strong>sense</strong>, <strong>collect data</strong>, <strong>send alerts</strong>, and <strong>trigger automation</strong>. In a smart home, privacy is... complicated.</p>
+      </div>
+      <button type="button" id="tryAgainBtn" class="btn">Try Again</button>
+      <p class="author">Created by Dave Tng.</p>
+    </div>
+  </div>
+
+  <p class="controls-hint">Arrow Keys / WASD to move Ryan | Watch for random Smart Home Events every 15–20s!</p>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ─── Web Audio API Engine ───────────────────────────────────────────
+    const AudioEngine = {
+      ctx: null,
+      master: null,
+      musicGain: null,
+      sfxGain: null,
+      muted: false,
+      volume: 0.7,
+      musicMode: 'none',
+      musicTimer: null,
+      musicStep: 0,
+      alarmOsc: null,
+      alarmGain: null,
+      alarmInterval: null,
+      initialized: false,
+
+      init() {
+        if (this.initialized) return;
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.master = this.ctx.createGain();
+        this.musicGain = this.ctx.createGain();
+        this.sfxGain = this.ctx.createGain();
+        this.musicGain.connect(this.master);
+        this.sfxGain.connect(this.master);
+        this.master.connect(this.ctx.destination);
+        this.master.gain.value = this.volume;
+        this.musicGain.gain.value = 0.25;
+        this.sfxGain.gain.value = 0.6;
+        this.initialized = true;
+      },
+
+      async resume() {
+        this.init();
+        if (this.ctx.state === 'suspended') await this.ctx.resume();
+      },
+
+      setVolume(v) {
+        this.volume = v / 100;
+        if (this.master && !this.muted) this.master.gain.value = this.volume;
+      },
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+        const btn = document.getElementById('muteBtn');
+        btn.textContent = this.muted ? '🔇 Muted' : '🔊 Sound ON';
+        btn.classList.toggle('muted', this.muted);
+      },
+
+      tone(freq, dur, type = 'sine', vol = 0.3, startOffset = 0) {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime + startOffset;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + dur + 0.05);
+      },
+
+      noise(dur, vol = 0.15) {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        const bufSize = this.ctx.sampleRate * dur;
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const g = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 800;
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + dur);
+      },
+
+      playWalk() {
+        this.noise(0.04, 0.08);
+        this.tone(120 + Math.random() * 40, 0.04, 'triangle', 0.06);
+      },
+
+      playSnack() {
+        [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.25, i * 0.08));
+        this.tone(1047, 0.2, 'square', 0.1, 0.24);
+      },
+
+      playCamera() {
+        this.tone(880, 0.1, 'square', 0.3);
+        this.tone(880, 0.1, 'square', 0.3, 0.15);
+        this.tone(1100, 0.08, 'square', 0.2, 0.3);
+      },
+
+      playSpeaker() {
+        const freqs = [300, 350, 400, 380, 320, 280];
+        freqs.forEach((f, i) => this.tone(f, 0.12, 'sawtooth', 0.12, i * 0.1));
+      },
+
+      playWifeNotify() {
+        this.tone(880, 0.15, 'sine', 0.35);
+        this.tone(1100, 0.15, 'sine', 0.35, 0.15);
+        this.tone(1320, 0.25, 'sine', 0.4, 0.3);
+        this.tone(880, 0.1, 'square', 0.15, 0.5);
+        this.tone(880, 0.1, 'square', 0.15, 0.65);
+      },
+
+      playAlarm() {
+        this.tone(600, 0.15, 'sawtooth', 0.2);
+        this.tone(800, 0.15, 'sawtooth', 0.2, 0.15);
+      },
+
+      startAlarmLoop() {
+        if (this.alarmInterval) return;
+        this.alarmInterval = setInterval(() => this.playAlarm(), 600);
+      },
+
+      stopAlarmLoop() {
+        if (this.alarmInterval) { clearInterval(this.alarmInterval); this.alarmInterval = null; }
+      },
+
+      playVictory() {
+        this.stopMusic();
+        const notes = [523, 659, 784, 1047, 784, 1047, 1319];
+        notes.forEach((f, i) => this.tone(f, 0.25, 'sine', 0.3, i * 0.18));
+        [523, 659, 784].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.2, 1.4 + i * 0.15));
+      },
+
+      playGameOver() {
+        this.stopMusic();
+        this.stopAlarmLoop();
+        [440, 392, 349, 294, 262].forEach((f, i) => this.tone(f, 0.35, 'sawtooth', 0.25, i * 0.2));
+        this.tone(130, 0.8, 'sine', 0.3, 1.0);
+      },
+
+      playPowerUp(type) {
+        if (type === 'bubbleTea') {
+          [400, 500, 650, 800].forEach((f, i) => this.tone(f, 0.1, 'sine', 0.2, i * 0.06));
+        } else if (type === 'tpShield') {
+          this.tone(200, 0.3, 'triangle', 0.25);
+          this.tone(400, 0.4, 'sine', 0.2, 0.1);
+        } else {
+          this.tone(600, 0.15, 'sine', 0.2);
+          this.tone(400, 0.2, 'sine', 0.15, 0.15);
+          this.tone(300, 0.25, 'sine', 0.1, 0.3);
+        }
+      },
+
+      playBark() {
+        [180, 220, 160].forEach((f, i) => { this.tone(f, 0.08, 'square', 0.3, i * 0.1); this.noise(0.06, 0.15); });
+      },
+
+      playVacuum() {
+        this.noise(0.3, 0.12);
+        this.tone(80, 0.3, 'sawtooth', 0.08);
+      },
+
+      playTV() {
+        [440, 550, 660, 550].forEach((f, i) => this.tone(f, 0.15, 'square', 0.1, i * 0.12));
+      },
+
+      playLightsOff() {
+        this.tone(300, 0.2, 'sine', 0.15);
+        this.tone(200, 0.3, 'sine', 0.1, 0.15);
+      },
+
+      playCameraRotate() {
+        this.tone(400, 0.1, 'triangle', 0.15);
+        this.tone(600, 0.15, 'triangle', 0.15, 0.1);
+      },
+
+      // Background music — cheerful pentatonic loop
+      CHEERFUL: [262, 294, 330, 392, 440, 392, 330, 294],
+      DRAMATIC: [220, 247, 262, 247, 220, 196, 220, 262],
+
+      startMusic(mode) {
+        if (this.musicMode === mode && this.musicTimer) return;
+        this.stopMusic();
+        this.musicMode = mode;
+        if (mode === 'none') return;
+        const notes = mode === 'dramatic' ? this.DRAMATIC : this.CHEERFUL;
+        const tempo = mode === 'dramatic' ? 280 : 400;
+        this.musicStep = 0;
+        this.musicTimer = setInterval(() => {
+          if (!this.ctx || this.muted || gameState !== 'playing') return;
+          const freq = notes[this.musicStep % notes.length];
+          const type = mode === 'dramatic' ? 'sawtooth' : 'sine';
+          const vol = mode === 'dramatic' ? 0.18 : 0.14;
+          this.tone(freq, tempo / 1000 * 0.8, type, vol);
+          if (mode === 'dramatic' && this.musicStep % 2 === 0) this.tone(freq / 2, tempo / 1000 * 0.8, 'triangle', 0.08);
+          this.musicStep++;
+        }, mode === 'dramatic' ? 280 : 400);
+      },
+
+      stopMusic() {
+        if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+        this.musicMode = 'none';
+      },
+
+      updateMusicForAlert() {
+        if (gameState !== 'playing') return;
+        if (alertMeter > 80) {
+          if (this.musicMode !== 'dramatic') {
+            this.startMusic('dramatic');
+            this.startAlarmLoop();
+          }
+        } else {
+          this.stopAlarmLoop();
+          if (this.musicMode !== 'cheerful') this.startMusic('cheerful');
+        }
+      }
+    };
+
+    function toggleMute() { AudioEngine.toggleMute(); }
+    function setVolume(v) {
+      AudioEngine.setVolume(v);
+      document.getElementById('volumeLabel').textContent = v + '%';
+    }
+
+    // ─── Game State ─────────────────────────────────────────────────────
+    let gameState = 'start';
+    let loopRunning = false;
+    let currentLevel = 1;
+    let score = 0;
+    let alertMeter = 0;
+    let keys = {};
+    let lastTime = 0;
+    let silentModeTimer = 0;
+    let speedBoostTimer = 0;
+    let toiletTimer = 0;
+    let toiletTimerActive = false;
+    let speakerTimer = 0;
+    let cameraFlash = 0;
+    let walkSoundTimer = 0;
+    let smartEventTimer = 0;
+    let nextSmartEventIn = 15000 + Math.random() * 5000;
+    let lightsDimTimer = 0;
+    let cameraAngle = 0;
+    let cameraRotating = false;
+    let cameraRotateTimer = 0;
+
+    let vacuum = { active: false, x: 0, y: 0, vx: 2, vy: 1.5, timer: 0 };
+    let robotDog = { active: false, x: 400, y: 300, timer: 0 };
+    let smartTVMsg = { active: false, text: '', timer: 0 };
+
+    let speechBubbles = [];
+    let deviceBubbleTimer = 0;
+
+    const FUNNY_MESSAGES = [
+      "WALAO EH! I KNOW ALREADY!",
+      "Smart fridge detected suspicious snacking!",
+      "Ryan, are you hiding again?",
+      "Toilet timer activated!",
+      "Smart home report sent to wife app!",
+      "Alexa says: Your wife is WATCHING.",
+      "Motion detected in the kitchen. Again.",
+      "Ryan's location shared to Family Group Chat!",
+      "Smart speaker: 'Shall I tell your wife?'",
+      "Door sensor: Nice try, escape artist.",
+      "Fridge cam: That wasn't a midnight snack. It was 3 PM.",
+      "IoT hub: Suspicious activity logged."
+    ];
+
+    const TV_MESSAGES = [
+      "Breaking news: Husband spotted near snacks!",
+      "Now playing: 'Caught Red-Handed: The Ryan Story'",
+      "Smart TV: Would you like to confess on live stream?",
+      "Reminder: Wife is watching this channel too.",
+      "Ad: Buy better hiding spots — 50% off!"
+    ];
+
+    const DEVICE_BUBBLES = {
+      camera: ["I see you...", "Scanning perimeter...", "360° mode ON!", "Smile for the wife app!"],
+      fridge: ["Who opened me?!", "Snack inventory: -1", "That wasn't on the meal plan!", "Sending photo to wife..."],
+      speaker: ["Hey Ryan!", "Shall I tell your wife?", "Playing 'Suspicious Activity Mix'", "Reminder: you are LOUD"],
+      toilet: ["Occupancy detected!", "Too long in here!", "Flush analytics running...", "Water bill rising..."],
+      door: ["Exit attempt logged!", "Nice try!", "Door locked in 3...2...", "You forgot your snacks!"]
+    };
+
+    const player = { x: 50, y: 250, w: 28, h: 28, speed: 3, baseSpeed: 3, color: '#4fc3f7' };
+
+    const levels = [
+      {
+        snacks: [{x:200,y:100},{x:400,y:150},{x:600,y:100}],
+        sofa: {x:700,y:400,w:80,h:60},
+        camera: {x:350,y:80,r:80},
+        fridge: {x:150,y:200,w:60,h:80},
+        speaker: {x:500,y:300,r:60},
+        toilet: {x:650,y:150,w:50,h:50},
+        door: {x:20,y:20,w:40,h:40},
+        powerUps: [{type:'bubbleTea',x:300,y:350},{type:'tpShield',x:550,y:200}]
+      },
+      {
+        snacks: [{x:150,y:400},{x:350,y:80},{x:500,y:400},{x:700,y:200}],
+        sofa: {x:700,y:420,w:80,h:60},
+        camera: {x:200,y:250,r:90},
+        fridge: {x:400,y:180,w:60,h:80},
+        speaker: {x:600,y:350,r:70},
+        toilet: {x:100,y:100,w:50,h:50},
+        door: {x:20,y:420,w:40,h:40},
+        powerUps: [{type:'silentMode',x:450,y:300},{type:'bubbleTea',x:250,y:350}]
+      },
+      {
+        snacks: [{x:120,y:150},{x:300,y:400},{x:480,y:100},{x:620,y:350},{x:750,y:150}],
+        sofa: {x:680,y:400,w:80,h:60},
+        camera: {x:400,y:250,r:100},
+        fridge: {x:200,y:350,w:60,h:80},
+        speaker: {x:350,y:100,r:65},
+        toilet: {x:550,y:80,w:50,h:50},
+        door: {x:20,y:230,w:40,h:40},
+        powerUps: [{type:'tpShield',x:150,y:300},{type:'silentMode',x:700,y:300},{type:'bubbleTea',x:400,y:400}]
+      }
+    ];
+
+    let levelData = null;
+    let collectedSnacks = new Set();
+    let collectedPowerUps = new Set();
+    let snacksTotal = 0;
+
+    // ─── Speech Bubbles ─────────────────────────────────────────────────
+    function addBubble(x, y, text, duration = 3000) {
+      speechBubbles.push({ x, y, text, timer: duration, maxTimer: duration });
+    }
+
+    function addDeviceBubble(device, customText) {
+      if (!levelData) return;
+      const ld = levelData;
+      let x, y, msgs;
+      switch (device) {
+        case 'camera': x = ld.camera.x; y = ld.camera.y - 40; msgs = DEVICE_BUBBLES.camera; break;
+        case 'fridge': x = ld.fridge.x + ld.fridge.w/2; y = ld.fridge.y - 10; msgs = DEVICE_BUBBLES.fridge; break;
+        case 'speaker': x = ld.speaker.x; y = ld.speaker.y - 50; msgs = DEVICE_BUBBLES.speaker; break;
+        case 'toilet': x = ld.toilet.x + ld.toilet.w/2; y = ld.toilet.y - 10; msgs = DEVICE_BUBBLES.toilet; break;
+        case 'door': x = ld.door.x + ld.door.w/2; y = ld.door.y - 10; msgs = DEVICE_BUBBLES.door; break;
+        default: return;
+      }
+      addBubble(x, y, customText || msgs[Math.floor(Math.random() * msgs.length)]);
+    }
+
+    function drawSpeechBubbles() {
+      speechBubbles = speechBubbles.filter(b => b.timer > 0);
+      speechBubbles.forEach(b => {
+        const alpha = Math.min(1, b.timer / 500);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const lines = wrapText(b.text, 120);
+        const h = lines.length * 14 + 12;
+        const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 16;
+        const bx = b.x - w / 2;
+        const by = b.y - h - 8;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        roundRect(bx, by, w, h, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(b.x - 6, b.y - 4);
+        ctx.lineTo(b.x, b.y + 4);
+        ctx.lineTo(b.x + 6, b.y - 4);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#222';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        lines.forEach((line, i) => ctx.fillText(line, b.x, by + 16 + i * 14));
+        ctx.textAlign = 'left';
+        ctx.restore();
+      });
+    }
+
+    function wrapText(text, maxW) {
+      ctx.font = '11px sans-serif';
+      const words = text.split(' ');
+      const lines = [];
+      let line = '';
+      words.forEach(w => {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; }
+        else line = test;
+      });
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // ─── Smart Home Events ──────────────────────────────────────────────
+    const SMART_EVENTS = ['cameraRotate', 'vacuum', 'lightsOff', 'robotDog', 'smartTV'];
+
+    function triggerSmartEvent() {
+      if (gameState !== 'playing') return;
+      const event = SMART_EVENTS[Math.floor(Math.random() * SMART_EVENTS.length)];
+      switch (event) {
+        case 'cameraRotate':
+          cameraRotating = true;
+          cameraRotateTimer = 3000;
+          AudioEngine.playCameraRotate();
+          addDeviceBubble('camera', 'Rotating 360° scan mode!');
+          showPopup('📷 Camera rotating — new blind spots!');
+          break;
+        case 'vacuum':
+          vacuum.active = true;
+          vacuum.x = Math.random() > 0.5 ? -30 : canvas.width + 30;
+          vacuum.y = 100 + Math.random() * 300;
+          vacuum.vx = vacuum.x < 0 ? 2.5 : -2.5;
+          vacuum.vy = (Math.random() - 0.5) * 2;
+          vacuum.timer = 5000;
+          AudioEngine.playVacuum();
+          showPopup('🤖 Roomba patrol activated!');
+          addBubble(vacuum.x, vacuum.y - 20, 'BEEP BOOP! Out of my way!');
+          break;
+        case 'lightsOff':
+          lightsDimTimer = 4000;
+          AudioEngine.playLightsOff();
+          showPopup('💡 Smart lights OFF — spooky mode!');
+          addBubble(400, 50, 'Lights out! Ryan harder to see... but so are you.');
+          if (silentModeTimer <= 0) addAlert(5);
+          break;
+        case 'robotDog':
+          robotDog.active = true;
+          robotDog.x = Math.random() * (canvas.width - 100) + 50;
+          robotDog.y = Math.random() * (canvas.height - 100) + 50;
+          robotDog.timer = 2500;
+          AudioEngine.playBark();
+          showPopup('🐕 Robot dog barking!');
+          addBubble(robotDog.x, robotDog.y - 30, 'WOOF WOOF! Intruder detected!');
+          if (silentModeTimer <= 0) addAlert(10);
+          break;
+        case 'smartTV':
+          smartTVMsg.active = true;
+          smartTVMsg.text = TV_MESSAGES[Math.floor(Math.random() * TV_MESSAGES.length)];
+          smartTVMsg.timer = 4000;
+          AudioEngine.playTV();
+          showPopup('📺 ' + smartTVMsg.text);
+          addBubble(400, 80, smartTVMsg.text, 4000);
+          if (silentModeTimer <= 0) addAlert(6);
+          break;
+      }
+      nextSmartEventIn = 15000 + Math.random() * 5000;
+      smartEventTimer = 0;
+    }
+
+    // ─── Game Logic ─────────────────────────────────────────────────────
+    function initLevel(levelNum) {
+      levelData = JSON.parse(JSON.stringify(levels[levelNum - 1]));
+      collectedSnacks.clear();
+      collectedPowerUps.clear();
+      snacksTotal = levelData.snacks.length;
+      player.x = 50;
+      player.y = 250;
+      player.speed = player.baseSpeed;
+      alertMeter = Math.max(0, alertMeter - 10);
+      toiletTimer = 0;
+      toiletTimerActive = false;
+      silentModeTimer = 0;
+      speedBoostTimer = 0;
+      cameraAngle = 0;
+      cameraRotating = false;
+      vacuum.active = false;
+      robotDog.active = false;
+      smartTVMsg.active = false;
+      speechBubbles = [];
+      smartEventTimer = 0;
+      nextSmartEventIn = 15000 + Math.random() * 5000;
+      updateHUD();
+    }
+
+    async function startGame() {
+      // Hide overlays and start game immediately — do not wait for audio
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('levelCompleteScreen').classList.add('hidden');
+      document.getElementById('winScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+
+      currentLevel = 1;
+      score = 0;
+      alertMeter = 0;
+      gameState = 'playing';
+      initLevel(1);
+      lastTime = 0;
+      render();
+
+      // Audio init in background (must not block gameplay)
+      AudioEngine.resume().then(() => AudioEngine.startMusic('cheerful')).catch(e => console.warn('Audio unavailable:', e));
+
+      if (!loopRunning) {
+        loopRunning = true;
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function nextLevel() {
+      document.getElementById('levelCompleteScreen').classList.add('hidden');
+      currentLevel++;
+      if (currentLevel > 3) {
+        showWin();
+      } else {
+        initLevel(currentLevel);
+        gameState = 'playing';
+        AudioEngine.startMusic('cheerful');
+      }
+    }
+
+    function restartGame() {
+      document.getElementById('winScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      startGame();
+    }
+
+    function showLevelComplete() {
+      gameState = 'levelComplete';
+      AudioEngine.stopMusic();
+      AudioEngine.stopAlarmLoop();
+      document.getElementById('levelCompleteMsg').textContent =
+        currentLevel === 3 ? 'Final level done!' : `Level ${currentLevel} cleared! Ryan is vibing on the sofa.`;
+      document.getElementById('levelScore').textContent = score;
+      document.getElementById('levelCompleteScreen').classList.remove('hidden');
+    }
+
+    function showWin() {
+      gameState = 'win';
+      score += 500;
+      AudioEngine.stopMusic();
+      AudioEngine.stopAlarmLoop();
+      AudioEngine.playVictory();
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('winScreen').classList.remove('hidden');
+    }
+
+    function showGameOver(reason) {
+      gameState = 'gameOver';
+      AudioEngine.playGameOver();
+      document.getElementById('gameOverMsg').textContent = reason || 'Wife Alert Meter hit 100%!';
+      document.getElementById('gameOverScore').textContent = score;
+      document.getElementById('gameOverScreen').classList.remove('hidden');
+    }
+
+    function addAlert(amount, source) {
+      if (silentModeTimer > 0) return;
+      let reduced = amount;
+      if (window.tpShieldActive) reduced *= 0.5;
+      const prev = alertMeter;
+      alertMeter = Math.min(100, alertMeter + reduced);
+      updateHUD();
+      AudioEngine.updateMusicForAlert();
+      if (alertMeter >= 100) {
+        AudioEngine.playWifeNotify();
+        showPopup('Smart home report sent to wife app!', true);
+        addDeviceBubble('speaker', 'WALAO EH! I KNOW ALREADY!');
+        setTimeout(() => showGameOver('Smart home report sent to wife app!'), 800);
+      } else if (alertMeter > 80 && prev <= 80) {
+        AudioEngine.playWifeNotify();
+      } else if (source) {
+        showSfx(source, player.x, player.y - 20);
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('scoreDisplay').textContent = score;
+      document.getElementById('levelDisplay').textContent = currentLevel;
+      document.getElementById('snackDisplay').textContent = `${collectedSnacks.size}/${snacksTotal}`;
+      document.getElementById('alertPercent').textContent = Math.floor(alertMeter);
+      const fill = document.getElementById('alertFill');
+      fill.style.width = alertMeter + '%';
+      if (alertMeter > 70) fill.style.background = '#f44336';
+      else if (alertMeter > 40) fill.style.background = 'linear-gradient(90deg, #ffeb3b, #ff9800)';
+      else fill.style.background = 'linear-gradient(90deg, #4caf50, #ffeb3b, #f44336)';
+    }
+
+    function showPopup(text, isBeep) {
+      const popup = document.getElementById('popup');
+      popup.textContent = text;
+      popup.className = isBeep ? 'show beep' : 'show';
+      setTimeout(() => popup.className = '', 2000);
+    }
+
+    function showSfx(text, x, y) {
+      const el = document.createElement('div');
+      el.className = 'sfx-float';
+      el.textContent = text;
+      el.style.cssText = `position:absolute;left:${canvas.offsetLeft + x}px;top:${canvas.offsetTop + y}px;font-weight:bold;font-size:1.2rem;color:#ffd93d;pointer-events:none;z-index:15;text-shadow:2px 2px 4px #000;animation:floatUp 1.5s forwards`;
+      document.getElementById('gameContainer').appendChild(el);
+      setTimeout(() => el.remove(), 1500);
+    }
+
+    function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+    function rectsOverlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+    function pointInCircle(px, py, cx, cy, r) { return dist(px, py, cx, cy) < r; }
+    function playerCenter() { return { x: player.x + player.w / 2, y: player.y + player.h / 2 }; }
+
+    function checkCollisions() {
+      const pc = playerCenter();
+      const playerRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+
+      levelData.snacks.forEach((snack, i) => {
+        if (collectedSnacks.has(i)) return;
+        if (dist(pc.x, pc.y, snack.x, snack.y) < 25) {
+          collectedSnacks.add(i);
+          score += 100;
+          AudioEngine.playSnack();
+          showSfx('NOM NOM!', snack.x, snack.y);
+          const fridge = levelData.fridge;
+          const fcx = fridge.x + fridge.w / 2, fcy = fridge.y + fridge.h / 2;
+          if (dist(pc.x, pc.y, fcx, fcy) < 120) {
+            addAlert(15);
+            showPopup('Smart fridge detected suspicious snacking!');
+            addDeviceBubble('fridge', 'Smart fridge detected suspicious snacking!');
+          } else {
+            addAlert(5);
+          }
+          updateHUD();
+        }
+      });
+
+      levelData.powerUps.forEach((pu, i) => {
+        if (collectedPowerUps.has(i)) return;
+        if (dist(pc.x, pc.y, pu.x, pu.y) < 25) {
+          collectedPowerUps.add(i);
+          score += 50;
+          activatePowerUp(pu.type);
+          updateHUD();
+        }
+      });
+
+      const cam = levelData.camera;
+      if (pointInCircle(pc.x, pc.y, cam.x, cam.y, cam.r)) {
+        addAlert(0.8);
+        cameraFlash = 10;
+        if (Math.random() < 0.03) {
+          showPopup('Ryan, are you hiding again?');
+          addDeviceBubble('camera', 'Ryan, are you hiding again?');
+        }
+        if (Math.random() < 0.08) AudioEngine.playCamera();
+      }
+
+      const spk = levelData.speaker;
+      if (pointInCircle(pc.x, pc.y, spk.x, spk.y, spk.r)) addAlert(0.3);
+
+      const toilet = levelData.toilet;
+      const tcx = toilet.x + toilet.w / 2, tcy = toilet.y + toilet.h / 2;
+      if (dist(pc.x, pc.y, tcx, tcy) < 60) {
+        if (!toiletTimerActive) {
+          toiletTimerActive = true;
+          toiletTimer = 0;
+          showPopup('Toilet timer activated!');
+          addDeviceBubble('toilet', 'Toilet timer activated!');
+          showSfx('FLUSH TIMER!', pc.x, pc.y);
+        }
+      } else { toiletTimerActive = false; toiletTimer = 0; }
+
+      const door = levelData.door;
+      const doorRect = { x: door.x, y: door.y, w: door.w, h: door.h };
+      if (rectsOverlap(playerRect, doorRect) && collectedSnacks.size < snacksTotal) {
+        addAlert(25);
+        showPopup('Door sensor: Nice try, escape artist.');
+        addDeviceBubble('door', 'Exit attempt logged!');
+        player.x = 80; player.y = 250;
+      }
+
+      const sofa = levelData.sofa;
+      if (rectsOverlap(playerRect, sofa) && collectedSnacks.size >= snacksTotal) {
+        score += 200 + Math.floor((100 - alertMeter) * 2);
+        if (currentLevel >= 3) showWin();
+        else showLevelComplete();
+      } else if (rectsOverlap(playerRect, sofa) && collectedSnacks.size < snacksTotal) {
+        showPopup('Collect all snacks first, Ryan!');
+      }
+
+      if (vacuum.active && dist(pc.x, pc.y, vacuum.x, vacuum.y) < 30) {
+        addAlert(3);
+        showSfx('BONK!', pc.x, pc.y);
+      }
+    }
+
+    function activatePowerUp(type) {
+      AudioEngine.playPowerUp(type);
+      switch (type) {
+        case 'bubbleTea':
+          speedBoostTimer = 5000;
+          player.speed = player.baseSpeed * 1.8;
+          showPopup('🧋 Bubble Tea! ZOOM ZOOM!');
+          showSfx('SLURP!', player.x, player.y);
+          break;
+        case 'tpShield':
+          window.tpShieldActive = true;
+          setTimeout(() => { window.tpShieldActive = false; }, 8000);
+          showPopup('🧻 Toilet Paper Shield activated!');
+          showSfx('SHIELD UP!', player.x, player.y);
+          break;
+        case 'silentMode':
+          silentModeTimer = 5000;
+          showPopup('🔇 Silent Mode! Alerts paused 5s!');
+          showSfx('SHHH...', player.x, player.y);
+          break;
+      }
+    }
+
+    function update(dt) {
+      if (gameState !== 'playing') return;
+
+      if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) player.speed = player.baseSpeed; }
+      if (silentModeTimer > 0) silentModeTimer -= dt;
+      if (lightsDimTimer > 0) lightsDimTimer -= dt;
+
+      if (toiletTimerActive) {
+        toiletTimer += dt;
+        if (toiletTimer > 3000) {
+          addAlert(20);
+          showPopup('Toilet timer activated!');
+          addDeviceBubble('toilet', 'Too long! Sending alert!');
+          toiletTimer = 0;
+        }
+      }
+
+      speakerTimer += dt;
+      if (speakerTimer > 8000 + Math.random() * 7000) {
+        speakerTimer = 0;
+        if (silentModeTimer <= 0) {
+          const msg = FUNNY_MESSAGES[Math.floor(Math.random() * FUNNY_MESSAGES.length)];
+          showPopup(msg);
+          addDeviceBubble('speaker', msg);
+          addAlert(8);
+          AudioEngine.playSpeaker();
+          showSfx('BEEP BEEP!', 400, 250);
+        }
+      }
+
+      deviceBubbleTimer += dt;
+      if (deviceBubbleTimer > 6000) {
+        deviceBubbleTimer = 0;
+        const devices = ['camera', 'fridge', 'speaker', 'toilet', 'door'];
+        addDeviceBubble(devices[Math.floor(Math.random() * devices.length)]);
+      }
+
+      smartEventTimer += dt;
+      if (smartEventTimer >= nextSmartEventIn) triggerSmartEvent();
+
+      if (cameraRotating) {
+        cameraRotateTimer -= dt;
+        cameraAngle += dt * 0.003;
+        if (cameraRotateTimer <= 0) cameraRotating = false;
+      }
+
+      if (vacuum.active) {
+        vacuum.x += vacuum.vx;
+        vacuum.y += vacuum.vy;
+        vacuum.timer -= dt;
+        if (vacuum.timer <= 0 || vacuum.x < -50 || vacuum.x > canvas.width + 50) vacuum.active = false;
+        if (Math.random() < 0.05) AudioEngine.playVacuum();
+      }
+
+      if (robotDog.active) {
+        robotDog.timer -= dt;
+        if (robotDog.timer <= 0) robotDog.active = false;
+      }
+
+      if (smartTVMsg.active) {
+        smartTVMsg.timer -= dt;
+        if (smartTVMsg.timer <= 0) smartTVMsg.active = false;
+      }
+
+      speechBubbles.forEach(b => b.timer -= dt);
+
+      if (alertMeter > 0 && silentModeTimer <= 0) alertMeter = Math.max(0, alertMeter - 0.01);
+
+      let dx = 0, dy = 0;
+      if (keys['ArrowUp'] || keys['w'] || keys['W']) dy = -1;
+      if (keys['ArrowDown'] || keys['s'] || keys['S']) dy = 1;
+      if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx = -1;
+      if (keys['ArrowRight'] || keys['d'] || keys['D']) dx = 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx = (dx / len) * player.speed;
+        dy = (dy / len) * player.speed;
+        player.x = Math.max(0, Math.min(canvas.width - player.w, player.x + dx));
+        player.y = Math.max(0, Math.min(canvas.height - player.h, player.y + dy));
+        walkSoundTimer += dt;
+        if (walkSoundTimer > 280) { walkSoundTimer = 0; AudioEngine.playWalk(); }
+      } else {
+        walkSoundTimer = 0;
+      }
+
+      checkCollisions();
+      updateHUD();
+      AudioEngine.updateMusicForAlert();
+      if (cameraFlash > 0) cameraFlash--;
+    }
+
+    // ─── Rendering ──────────────────────────────────────────────────────
+    function drawRoom() {
+      const dim = lightsDimTimer > 0 ? 0.45 : 1;
+      ctx.fillStyle = `rgb(${Math.floor(45 * dim)}, ${Math.floor(74 * dim)}, ${Math.floor(111 * dim)})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = `rgba(255,255,255,${0.05 * dim})`;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(255,255,255,${0.15 * dim})`;
+      ctx.font = '12px sans-serif';
+      ctx.fillText('🏠 SMART HOME - LEVEL ' + currentLevel, 10, 20);
+      if (lightsDimTimer > 0) {
+        ctx.fillStyle = 'rgba(0,0,30,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffd93d';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('💡 Smart lights OFF!', canvas.width / 2 - 60, 40);
+      }
+      if (smartTVMsg.active) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(250, 55, 300, 30);
+        ctx.fillStyle = '#4fc3f7';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('📺 ' + smartTVMsg.text.substring(0, 42), 260, 74);
+      }
+    }
+
+    function drawDevices() {
+      const ld = levelData;
+
+      ctx.save();
+      ctx.translate(ld.camera.x, ld.camera.y);
+      ctx.rotate(cameraAngle);
+      ctx.beginPath();
+      ctx.arc(0, 0, ld.camera.r, 0, Math.PI * 2);
+      ctx.fillStyle = cameraFlash > 0 ? 'rgba(255,0,0,0.4)' : 'rgba(255,100,100,0.15)';
+      ctx.fill();
+      ctx.strokeStyle = cameraRotating ? '#ff0' : '#f44336';
+      ctx.lineWidth = cameraRotating ? 3 : 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '20px sans-serif';
+      ctx.fillText('📷', ld.camera.x - 12, ld.camera.y + 8);
+      ctx.fillStyle = '#f44336';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(cameraRotating ? 'ROTATING' : 'CAM', ld.camera.x - 22, ld.camera.y + 22);
+
+      ctx.fillStyle = '#78909c';
+      ctx.fillRect(ld.fridge.x, ld.fridge.y, ld.fridge.w, ld.fridge.h);
+      ctx.fillStyle = '#fff';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('🧊', ld.fridge.x + 14, ld.fridge.y + 50);
+      ctx.fillStyle = '#ccc';
+      ctx.font = '9px sans-serif';
+      ctx.fillText('SMART FRIDGE', ld.fridge.x - 4, ld.fridge.y - 5);
+
+      ctx.beginPath();
+      ctx.arc(ld.speaker.x, ld.speaker.y, ld.speaker.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(156,39,176,0.15)';
+      ctx.fill();
+      ctx.strokeStyle = '#9c27b0';
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '20px sans-serif';
+      ctx.fillText('🔊', ld.speaker.x - 12, ld.speaker.y + 8);
+      ctx.fillStyle = '#ce93d8';
+      ctx.font = '9px sans-serif';
+      ctx.fillText('ALEXA', ld.speaker.x - 16, ld.speaker.y + 24);
+
+      ctx.fillStyle = '#eceff1';
+      ctx.fillRect(ld.toilet.x, ld.toilet.y, ld.toilet.w, ld.toilet.h);
+      ctx.fillStyle = '#fff';
+      ctx.font = '22px sans-serif';
+      ctx.fillText('🚽', ld.toilet.x + 10, ld.toilet.y + 36);
+      if (toiletTimerActive) {
+        ctx.fillStyle = '#ff9800';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('⏱ ' + Math.ceil((3000 - toiletTimer) / 1000) + 's', ld.toilet.x - 5, ld.toilet.y - 5);
+      }
+
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(ld.door.x, ld.door.y, ld.door.w, ld.door.h);
+      ctx.fillStyle = '#ffd93d';
+      ctx.font = '10px sans-serif';
+      ctx.fillText('🚪 EXIT', ld.door.x - 5, ld.door.y - 5);
+
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(ld.sofa.x, ld.sofa.y, ld.sofa.w, ld.sofa.h);
+      ctx.fillStyle = '#fff';
+      ctx.font = '28px sans-serif';
+      ctx.fillText('🛋️', ld.sofa.x + 20, ld.sofa.y + 42);
+      ctx.fillStyle = collectedSnacks.size >= snacksTotal ? '#4caf50' : '#888';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(collectedSnacks.size >= snacksTotal ? 'GO! SOFA!' : 'Need snacks', ld.sofa.x, ld.sofa.y + ld.sofa.h + 12);
+    }
+
+    function drawSnacks() {
+      levelData.snacks.forEach((snack, i) => {
+        if (collectedSnacks.has(i)) return;
+        ctx.beginPath();
+        ctx.arc(snack.x, snack.y, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff9800';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '18px sans-serif';
+        ctx.fillText('🍿', snack.x - 10, snack.y + 6);
+      });
+    }
+
+    function drawPowerUps() {
+      const icons = { bubbleTea: '🧋', tpShield: '🧻', silentMode: '🔇' };
+      const labels = { bubbleTea: 'SPEED', tpShield: 'SHIELD', silentMode: 'SILENT' };
+      levelData.powerUps.forEach((pu, i) => {
+        if (collectedPowerUps.has(i)) return;
+        ctx.beginPath();
+        ctx.arc(pu.x, pu.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd93d';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '16px sans-serif';
+        ctx.fillText(icons[pu.type], pu.x - 9, pu.y + 6);
+        ctx.fillStyle = '#fff';
+        ctx.font = '8px sans-serif';
+        ctx.fillText(labels[pu.type], pu.x - 14, pu.y + 24);
+      });
+    }
+
+    function drawEvents() {
+      if (vacuum.active) {
+        ctx.fillStyle = '#607d8b';
+        ctx.beginPath();
+        ctx.arc(vacuum.x, vacuum.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '18px sans-serif';
+        ctx.fillText('🤖', vacuum.x - 10, vacuum.y + 6);
+      }
+      if (robotDog.active) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '24px sans-serif';
+        ctx.fillText('🐕', robotDog.x - 12, robotDog.y + 8);
+        ctx.fillStyle = '#f44336';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('BARK!', robotDog.x - 14, robotDog.y - 10);
+      }
+    }
+
+    function drawPlayer() {
+      ctx.fillStyle = player.color;
+      ctx.beginPath();
+      ctx.arc(player.x + player.w / 2, player.y + player.h / 2, player.w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('🧑', player.x + 4, player.y + 20);
+      ctx.font = '10px sans-serif';
+      let statusY = player.y - 8;
+      if (speedBoostTimer > 0) { ctx.fillStyle = '#ffd93d'; ctx.fillText('⚡', player.x + 8, statusY); statusY -= 12; }
+      if (window.tpShieldActive) { ctx.fillStyle = '#fff'; ctx.fillText('🛡', player.x + 8, statusY); statusY -= 12; }
+      if (silentModeTimer > 0) { ctx.fillStyle = '#9c27b0'; ctx.fillText('🔇', player.x + 8, statusY); }
+    }
+
+    function drawHUD() {
+      if (silentModeTimer > 0) {
+        ctx.fillStyle = 'rgba(156,39,176,0.3)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ce93d8';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('🔇 SILENT MODE: ' + Math.ceil(silentModeTimer / 1000) + 's', canvas.width / 2 - 80, 40);
+      }
+      if (alertMeter > 80) {
+        ctx.fillStyle = 'rgba(244,67,54,0.15)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#f44336';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('⚠️ WIFE ALERT CRITICAL!', canvas.width / 2 - 90, canvas.height - 15);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!levelData) return;
+      drawRoom();
+      drawDevices();
+      drawSnacks();
+      drawPowerUps();
+      drawEvents();
+      drawPlayer();
+      drawSpeechBubbles();
+      drawHUD();
+    }
+
+    function gameLoop(timestamp) {
+      const dt = lastTime ? Math.min(timestamp - lastTime, 50) : 16;
+      lastTime = timestamp;
+      update(dt);
+      render();
+      if (gameState === 'playing' || gameState === 'levelComplete') {
+        requestAnimationFrame(gameLoop);
+      } else {
+        loopRunning = false;
+        if (gameState === 'win' || gameState === 'gameOver') render();
+      }
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+    window.tpShieldActive = false;
+
+    // Wire up all buttons (no inline onclick — works with file:// and strict CSP)
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('nextLevelBtn').addEventListener('click', nextLevel);
+    document.getElementById('playAgainBtn').addEventListener('click', restartGame);
+    document.getElementById('tryAgainBtn').addEventListener('click', restartGame);
+    document.getElementById('muteBtn').addEventListener('click', toggleMute);
+    document.getElementById('volumeSlider').addEventListener('input', e => setVolume(e.target.value));
+
+    window.startGame = startGame;
+    window.nextLevel = nextLevel;
+    window.restartGame = restartGame;
+    window.toggleMute = toggleMute;
+    window.setVolume = setVolume;
+  </script>
+</body>
+</html>
